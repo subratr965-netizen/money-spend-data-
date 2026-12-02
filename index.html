@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>My Expense Tracker</title> 
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%232563eb'/><text x='50' y='68' font-size='60' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>₹</text></svg>" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%232563eb'/><text x='50' y='68' font-size='60' font-family='Arial' font-weight='bold' fill='white' text-anchor='middle'>₹</text></svg>" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { background-color: #0f172a; color: #f8fafc; display: flex; justify-content: center; min-height: 100vh; }
+    .app-container { width: 100%; max-width: 430px; background-color: #1e293b; min-height: 100vh; padding: 20px 18px; display: flex; flex-direction: column; gap: 18px; }
+    .header { display: flex; justify-content: space-between; align-items: center; }
+    .header h1 { font-size: 1.25rem; font-weight: 700; color: #f8fafc; }
+    .refresh-btn { background: #334155; color: #94a3b8; border: none; padding: 6px 12px; border-radius: 8px; font-size: 0.8rem; cursor: pointer; }
+    .balance-card { background: linear-gradient(135deg, #2563eb, #1d4ed8); border-radius: 16px; padding: 20px; box-shadow: 0 10px 20px rgba(37, 99, 235, 0.25); }
+    .balance-top { display: flex; justify-content: space-between; align-items: center; }
+    .balance-label { font-size: 0.82rem; color: #bfdbfe; text-transform: uppercase; letter-spacing: 0.5px; }
+    .received-badge { font-size: 0.75rem; background: rgba(255, 255, 255, 0.18); padding: 3px 8px; border-radius: 12px; color: #ffffff; }
+    .balance-amount { font-size: 2.2rem; font-weight: 800; margin: 6px 0 16px 0; color: #ffffff; }
+    .split-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: rgba(15, 23, 42, 0.25); padding: 12px; border-radius: 12px; }
+    .split-box span { display: block; font-size: 0.75rem; color: #dbeafe; }
+    .split-box strong { font-size: 1.05rem; color: #ffffff; }
+    .form-card { background: #0f172a; padding: 18px; border-radius: 16px; display: flex; flex-direction: column; gap: 16px; border: 1px solid #334155; }
+    .input-group label { display: block; font-size: 0.85rem; color: #94a3b8; margin-bottom: 6px; font-weight: 600; }
+    .input-group input { width: 100%; padding: 13px 14px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; font-size: 1rem; outline: none; }
+    .input-group input:focus { border-color: #3b82f6; }
+    .quick-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .tag { background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 5px 11px; border-radius: 20px; font-size: 0.78rem; cursor: pointer; }
+    .tag:active { background: #3b82f6; color: white; }
+    .mode-selector { display: grid; grid-template-columns: 1fr 1fr 1.15fr; gap: 8px; }
+    .mode-btn { padding: 12px 6px; border-radius: 10px; border: 2px solid #334155; background: #1e293b; color: #94a3b8; font-size: 0.9rem; font-weight: 700; cursor: pointer; transition: 0.2s; }
+    .mode-btn.active { border-color: #ef4444; background: rgba(239, 68, 68, 0.15); color: #f87171; }
+    .mode-btn.add-active { border-color: #22c55e; background: rgba(34, 197, 94, 0.15); color: #4ade80; }
+    .submit-btn { background: #3b82f6; color: #ffffff; border: none; padding: 15px; border-radius: 12px; font-size: 1.05rem; font-weight: 800; cursor: pointer; margin-top: 4px; transition: 0.2s; }
+    .submit-btn.add-mode-btn { background: #22c55e; color: #052e16; }
+    .submit-btn:disabled { background: #475569; color: #cbd5e1; cursor: not-allowed; }
+    .status-msg { text-align: center; font-size: 0.88rem; min-height: 20px; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <div class="header">
+      <h1>Expense Manager</h1>
+      <button class="refresh-btn" onclick="fetchSummary()">↻ Sync</button>
+    </div>
+
+    <div class="balance-card">
+      <div class="balance-top">
+        <span class="balance-label">Remaining Balance</span>
+        <span class="received-badge" id="totalReceived">Total: ₹5,000</span>
+      </div>
+      <div class="balance-amount" id="remBalance">₹5,000</div>
+      <div class="split-row">
+        <div class="split-box">
+          <span>Total UPI Spent</span>
+          <strong id="upiSpent">₹0</strong>
+        </div>
+        <div class="split-box">
+          <span>Total Cash Spent</span>
+          <strong id="cashSpent">₹0</strong>
+        </div>
+      </div>
+    </div>
+
+    <form class="form-card" id="expenseForm">
+      <div class="input-group">
+        <label for="purpose" id="purposeLabel">1. Purpose (Kahan kharch kiya?)</label>
+        <input type="text" id="purpose" placeholder="e.g., Food, Auto, Printout" required />
+        <div class="quick-tags">
+          <span class="tag" onclick="setPurpose('Food')">🍔 Food</span>
+          <span class="tag" onclick="setPurpose('Travel')">🚌 Travel</span>
+          <span class="tag" onclick="setPurpose('Snacks')">☕ Snacks</span>
+          <span class="tag" onclick="setPurpose('Ghar se mila', 'Add')">💰 Ghar se mila</span>
+        </div>
+      </div>
+
+      <div class="input-group">
+        <label for="amount">2. Amount (₹)</label>
+        <input type="number" id="amount" placeholder="e.g., 50" min="1" step="any" required />
+      </div>
+
+      <div class="input-group">
+        <label>3. Type / Payment Mode</label>
+        <div class="mode-selector">
+          <button type="button" class="mode-btn active" id="btnUpi" onclick="selectMode('UPI')">UPI</button>
+          <button type="button" class="mode-btn" id="btnCash" onclick="selectMode('Cash')">Cash</button>
+          <button type="button" class="mode-btn" id="btnAdd" onclick="selectMode('Add')">+ Add Money</button>
+        </div>
+        <input type="hidden" id="mode" value="UPI" />
+      </div>
+
+      <button type="submit" class="submit-btn" id="submitBtn">Save Expense</button>
+      <div class="status-msg" id="statusMsg"></div>
+    </form>
+  </div>
+
+  <script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx-oL7iH7-kdHXpnDOd_fPZM0kYQYNeae3hNG8IsK6Ai6ozzLdbBFDc0dgY3fIN6ghb/exec";
+
+    function setPurpose(text, autoMode) {
+      document.getElementById("purpose").value = text;
+      if (autoMode) selectMode(autoMode);
+    }
+
+    function selectMode(selectedMode) {
+      document.getElementById("mode").value = selectedMode;
+      const btnUpi = document.getElementById("btnUpi");
+      const btnCash = document.getElementById("btnCash");
+      const btnAdd = document.getElementById("btnAdd");
+      const submitBtn = document.getElementById("submitBtn");
+      const purposeLabel = document.getElementById("purposeLabel");
+
+      btnUpi.className = "mode-btn" + (selectedMode === "UPI" ? " active" : "");
+      btnCash.className = "mode-btn" + (selectedMode === "Cash" ? " active" : "");
+      btnAdd.className = "mode-btn" + (selectedMode === "Add" ? " add-active" : "");
+
+      if (selectedMode === "Add") {
+        submitBtn.innerText = "+ Add Balance";
+        submitBtn.classList.add("add-mode-btn");
+        purposeLabel.innerText = "1. Source (Kahan se paise aaye?)";
+      } else {
+        submitBtn.innerText = "Save Expense";
+        submitBtn.classList.remove("add-mode-btn");
+        purposeLabel.innerText = "1. Purpose (Kahan kharch kiya?)";
+      }
+    }
+
+    async function fetchSummary() {
+      try {
+        const res = await fetch(SCRIPT_URL);
+        const data = await res.json();
+        document.getElementById("remBalance").innerText = "₹" + Number(data.remaining).toLocaleString("en-IN");
+        document.getElementById("totalReceived").innerText = "Total: ₹" + Number(data.received).toLocaleString("en-IN");
+        document.getElementById("upiSpent").innerText = "₹" + Number(data.upi).toLocaleString("en-IN");
+        document.getElementById("cashSpent").innerText = "₹" + Number(data.cash).toLocaleString("en-IN");
+      } catch (err) {
+        console.log("Sync error:", err);
+      }
+    }
+
+    document.getElementById("expenseForm").addEventListener("submit", async function(e) {
+      e.preventDefault();
+      const btn = document.getElementById("submitBtn");
+      const status = document.getElementById("statusMsg");
+      const currentMode = document.getElementById("mode").value;
+      
+      const payload = {
+        purpose: document.getElementById("purpose").value.trim(),
+        amount: document.getElementById("amount").value,
+        mode: currentMode
+      };
+
+      btn.disabled = true;
+      btn.innerText = "Saving...";
+      status.style.color = "#94a3b8";
+      status.innerText = "Updating Google Sheet...";
+
+      try {
+        await fetch(SCRIPT_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        status.style.color = "#4ade80";
+        status.innerText = currentMode === "Add" ? "✅ Balance Added!" : "✅ Expense Saved!";
+        document.getElementById("purpose").value = "";
+        document.getElementById("amount").value = "";
+        selectMode("UPI");
+
+        setTimeout(fetchSummary, 1500);
+      } catch (error) {
+        status.style.color = "#f87171";
+        status.innerText = "❌ Error! Internet check karo.";
+      } finally {
+        btn.disabled = false;
+        selectMode(document.getElementById("mode").value);
+        setTimeout(() => { status.innerText = ""; }, 3000);
+      }
+    });
+
+    window.onload = fetchSummary;
+  </script>
+</body>
+</html>
